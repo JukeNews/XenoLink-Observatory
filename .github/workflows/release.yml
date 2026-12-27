@@ -47,14 +47,16 @@ jobs:
           if ($check.ExitCode) { throw "Standalone smoke test failed" }
           python tools/notices.py
           New-Item -ItemType Directory -Force -Path target/cli-win | Out-Null
+          Copy-Item update_check.py dist/
           Copy-Item target/release/xenolink.exe target/cli-win/xenolink.exe
-          Copy-Item README.md, LICENSE target/cli-win/
+          Copy-Item README.md, LICENSE, update_check.py target/cli-win/
           Compress-Archive -Path target/cli-win/* -DestinationPath dist/xenolink-cli-windows-x86_64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
           path: |
             dist/XenoLink.exe
+            dist/update_check.py
             dist/xenolink-cli-windows-x86_64.zip
             dist/ThirdPartyNotices.txt
           if-no-files-found: error

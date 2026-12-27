@@ -31,7 +31,7 @@ python -m PyInstaller --noconfirm --onefile --noupx --name XenoLink \
   --collect-all hdf5plugin --log-level WARN src/windows.py
 cp target/release/xenolink "$APP/xenolink"
 cp assets/mark.png assets/mark.svg "$APP/assets/"
-cp README.md LICENSE "$APP/"
+cp README.md LICENSE update_check.py "$APP/"
 python tools/notices.py
 cp dist/ThirdPartyNotices.txt "$APP/"
 cp packaging/linux/xenolink-observatory.desktop "$APP/xenolink.desktop"

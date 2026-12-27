@@ -6,7 +6,7 @@
 
 XenoLink Observatory brings radio signal analysis, live space-weather monitoring, sky/sensor verification, and random-bit experiments together in a single local-first desktop app and CLI for Windows and Linux.
 
-Version 0.6.4 improves Sun Watch startup, saved frame freshness and image fallback when a provider reports a future timestamp.
+Version 0.6.5 fixes sandbox step and memory limits, rejects malformed digest text and includes an optional update checker. Run python -I update_check.py --watch to check daily while the terminal is open. Installation requires your approval.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
@@ -24,15 +24,15 @@ Version 0.6.4 improves Sun Watch startup, saved frame freshness and image fallba
 
 Both desktop builds include the Rust engine, Python, Tk and HDF5 support. No separate Python installation is required.
 
-- **[Windows x64 · XenoLink.exe](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/download/v0.6.4/XenoLink.exe)** — save the unsigned executable in a permanent folder and double-click it.
-- **[Linux x86_64 · tar.gz](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/download/v0.6.4/xenolink-linux-x86_64.tar.gz)** — extract the archive on a desktop Linux system and run the capitalized `XenoLink` launcher. Built on Ubuntu 22.04 for glibc-based systems.
+- **[Windows x64 · XenoLink.exe](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/XenoLink.exe)** — save the unsigned executable in a permanent folder and double-click it.
+- **[Linux x86_64 · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/xenolink-linux-x86_64.tar.gz)** — extract the archive on a desktop Linux system and run the capitalized `XenoLink` launcher. Built on Ubuntu 22.04 for glibc-based systems.
 
 ```sh
 tar -xzf xenolink-linux-x86_64.tar.gz
 ./xenolink-linux-x86_64/XenoLink
 ```
 
-The Linux archive also includes the lowercase `xenolink` CLI. A [Windows CLI ZIP](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/download/v0.6.4/xenolink-cli-windows-x86_64.zip) is available separately. Verify your download against [SHA256SUMS.txt](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/download/v0.6.4/SHA256SUMS.txt).
+The Linux archive also includes the lowercase `xenolink` CLI. A [Windows CLI ZIP](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/xenolink-cli-windows-x86_64.zip) is available separately. Verify your download against [SHA256SUMS.txt](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/SHA256SUMS.txt).
 
 ## How to use it
 
@@ -41,16 +41,16 @@ The Linux archive also includes the lowercase `xenolink` CLI. A [Windows CLI ZIP
 3. **Connect local hardware or run offline benchmarks:** Use **SETI**, **Field**, **Entropy**, **Sandbox**, or **Quarantine** for live receivers and local files, or click **Sim Suite (Demo)** to exercise all nine verification stages offline. Every panel includes hover tooltips and a plain-English summary after each run.
 4. **Use the CLI (optional):** Run `xenolink --help` for all commands (for example `xenolink live 60`, `xenolink voyager`, or `xenolink demo`).
 
-![Sun Watch](https://raw.githubusercontent.com/Tralalerotralala-png/XenoLink-Observatory/v0.6.4/docs/sun.png)
+![Sun Watch](https://raw.githubusercontent.com/JukeNews/XenoLink-Observatory/v0.6.5/docs/sun.png)
 
-![Geoscape and the operations deck](https://raw.githubusercontent.com/Tralalerotralala-png/XenoLink-Observatory/v0.6.4/docs/geoscape.png)
+![Geoscape and the operations deck](https://raw.githubusercontent.com/JukeNews/XenoLink-Observatory/v0.6.5/docs/geoscape.png)
 
-![Saved solar observations](https://raw.githubusercontent.com/Tralalerotralala-png/XenoLink-Observatory/v0.6.4/docs/solar.png)
+![Saved solar observations](https://raw.githubusercontent.com/JukeNews/XenoLink-Observatory/v0.6.5/docs/solar.png)
 
 Solar imagery courtesy of NASA/SDO (AIA science team) and NOAA/NESDIS GOES SUVI. Space-weather measurements from NOAA SWPC.
 
-![Voyager 1 carrier drift analysis](https://raw.githubusercontent.com/Tralalerotralala-png/XenoLink-Observatory/v0.6.4/docs/voyager.png)
+![Voyager 1 carrier drift analysis](https://raw.githubusercontent.com/JukeNews/XenoLink-Observatory/v0.6.5/docs/voyager.png)
 
-![Offline simulation results](https://raw.githubusercontent.com/Tralalerotralala-png/XenoLink-Observatory/v0.6.4/docs/demo.png)
+![Offline simulation results](https://raw.githubusercontent.com/JukeNews/XenoLink-Observatory/v0.6.5/docs/demo.png)
 
-[User guide](https://github.com/Tralalerotralala-png/XenoLink-Observatory/blob/v0.6.4/README.md) · [Build instructions](https://github.com/Tralalerotralala-png/XenoLink-Observatory/blob/v0.6.4/docs/build.md) · [Verification and limitations](https://github.com/Tralalerotralala-png/XenoLink-Observatory/blob/v0.6.4/docs/review.md)
+[User guide](https://github.com/JukeNews/XenoLink-Observatory/blob/v0.6.5/README.md) · [Build instructions](https://github.com/JukeNews/XenoLink-Observatory/blob/v0.6.5/docs/build.md) · [Verification and limitations](https://github.com/JukeNews/XenoLink-Observatory/blob/v0.6.5/docs/review.md)
