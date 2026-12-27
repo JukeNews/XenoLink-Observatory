@@ -16,6 +16,12 @@ cargo build --release --locked
 # Freeze the desktop and its worker together. The CLI remains separately usable.
 mkdir -p dist
 STAGE="$(mktemp -d "$ROOT/target/linux-stage.XXXXXX")"
+cleanup() {
+  case "$STAGE" in
+    "$ROOT"/target/linux-stage.??????) rm -rf -- "$STAGE" ;;
+  esac
+}
+trap cleanup EXIT
 APP="$STAGE/xenolink-linux-$ARCH"
 mkdir -p "$APP/assets"
 cp target/release/xenolink target/engine.exe

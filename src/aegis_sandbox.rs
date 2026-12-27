@@ -194,7 +194,7 @@ impl AegisVm {
                 });
             }
 
-            let changed = self.reduce_one_iterative(&mut arena, &mut root)?;
+            let changed = self.reduce_one_iterative(&mut arena, &mut root, steps)?;
             if !changed {
                 let result = self.export_term(&arena, root)?;
                 return Ok(ExecutionReport {
@@ -216,9 +216,6 @@ impl AegisVm {
                     nodes: live,
                     limit: self.policy.max_ast_nodes,
                 });
-            }
-            if steps >= self.policy.max_steps {
-                return Err(SandboxError::FuelExhausted { steps });
             }
 
             // Compact unreachable nodes if arena backing vector grows beyond 2x policy cap.
@@ -406,7 +403,14 @@ impl AegisVm {
         &self,
         arena: &mut Vec<ArenaNode>,
         root: &mut usize,
+        steps: usize,
     ) -> Result<bool, SandboxError> {
+        let require_fuel = || {
+            if steps >= self.policy.max_steps {
+                return Err(SandboxError::FuelExhausted { steps });
+            }
+            Ok(())
+        };
         // Explicit path from root to current candidate node: (parent_id, is_left_child).
         let mut search_stack: Vec<(usize, Vec<(usize, bool)>)> = vec![(*root, Vec::new())];
 
@@ -420,18 +424,21 @@ impl AegisVm {
             if let ArenaNode::App(lhs, rhs) = arena[node_id] {
                 // Rule I: (I x) -> x
                 if matches!(arena[lhs], ArenaNode::I) {
+                    require_fuel()?;
                     Self::replace_at_path(arena, root, &path, rhs);
                     return Ok(true);
                 }
                 if let ArenaNode::App(ll, lr) = arena[lhs] {
                     // Rule K: ((K x) y) -> x
                     if matches!(arena[ll], ArenaNode::K) {
+                        require_fuel()?;
                         Self::replace_at_path(arena, root, &path, lr);
                         return Ok(true);
                     }
                     if let ArenaNode::App(lll, llr) = arena[ll] {
                         // Rule S: (((S x) y) z) -> ((x z) (y z))
                         if matches!(arena[lll], ArenaNode::S) {
+                            require_fuel()?;
                             let x = llr;
                             let y = lr;
                             let z = rhs;
@@ -440,7 +447,7 @@ impl AegisVm {
                                 Self::live_node_count(arena, z, self.policy.max_decode_depth)?;
                             let current_live =
                                 Self::live_node_count(arena, *root, self.policy.max_decode_depth)?;
-                            let projected = current_live.saturating_add(z_size);
+                            let projected = current_live.saturating_add(z_size - 1);
                             if projected > self.policy.max_ast_nodes {
                                 return Err(SandboxError::MemoryLimitExceeded {
                                     nodes: projected,
@@ -1029,7 +1036,7 @@ pub fn run_worker_main() -> ! {
 
     let policy = SandboxPolicy {
         max_steps: (nums[0] as usize).clamp(1, 50_000),
-        max_ast_nodes: (nums[1] as usize).clamp(16, 65_536),
+        max_ast_nodes: nums[1].min(65_536) as usize,
         max_decode_depth: (nums[2] as usize).clamp(4, 256),
         max_wall_ms: nums[3].clamp(10, 10_000),
     };
@@ -1183,7 +1190,7 @@ pub fn save_shares_file(
 }
 
 fn parse_hex_32(hex: &str) -> Result<[u8; 32], String> {
-    if hex.len() != 64 {
+    if hex.len() != 64 || !hex.is_ascii() {
         return Err(format!("expected 64-char SHA-256 hex, got {} chars", hex.len()));
     }
     let mut out = [0u8; 32];
@@ -1472,6 +1479,30 @@ fn lagrange_interpolate_at(shares: &[CustodianShare], target_x: u128) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_fuel_and_node_limits_allow_the_final_normal_form() {
+        let expr = SkiTerm::app(
+            SkiTerm::app(SkiTerm::app(SkiTerm::S, SkiTerm::K), SkiTerm::K),
+            SkiTerm::I,
+        );
+        let vm = AegisVm::new(SandboxPolicy {
+            max_steps: 2,
+            max_ast_nodes: 7,
+            ..SandboxPolicy::default()
+        });
+        assert_eq!(vm.execute(expr.clone()).unwrap().steps_taken, 2);
+        let short = AegisVm::new(SandboxPolicy {
+            max_steps: 1,
+            ..SandboxPolicy::default()
+        });
+        assert!(matches!(short.execute(expr), Err(SandboxError::FuelExhausted { steps: 1 })));
+    }
+
+    #[test]
+    fn non_ascii_digest_is_an_error() {
+        assert!(parse_hex_32(&format!("0é{}", "0".repeat(61))).is_err());
+    }
 
     #[test]
     fn evaluates_valid_ski_identity_expression() {
