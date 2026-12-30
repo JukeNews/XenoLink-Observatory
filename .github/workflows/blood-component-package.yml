@@ -1,0 +1,173 @@
+name: Current v0.6.5 Blood 0.0.28 optional Rosetta qualification
+on:
+  push:
+    branches: ['blood/rosetta-v065-028-refresh']
+    paths: ['blood/rosetta_core/**', 'tools/blood/**', '.github/workflows/blood-component-package.yml']
+permissions:
+  contents: read
+jobs:
+  packaged-build:
+    if: github.repository == 'JukeNews/XenoLink-Observatory'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - name: Preserve exact source byte endings on fresh runner
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /LICENSE
+            /blood/rosetta_core/
+            /tools/blood/components/
+            /tools/blood/windows/
+            /.github/workflows/blood-component-package.yml
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          architecture: x64
+          python-version: '3.12'
+      - name: Verify exact current-main additive source and isolated proof tree
+        shell: python
+        run: |
+          import os, subprocess, hashlib, json
+          from pathlib import Path
+          git=lambda *args: subprocess.check_output(["git",*args]).decode("ascii").strip()
+          base="7283ac64064fc10dc6f73346b878d621d64ccbe3"
+          candidate="093804673a191609ccbaee33b9bb8773ba85f49f"
+          head=git("rev-parse","HEAD")
+          assert head==os.environ["GITHUB_SHA"] and git("rev-parse","HEAD^")==candidate and git("rev-parse","HEAD~2")==base, "Wrong exact current-base branch lineage"
+          assert git("rev-parse","HEAD:src/rosetta_compiler.rs")=="23ccec4dfb5872607d032f3675217490ee27fd4b", "Current reference source changed"
+          assert git("rev-parse","HEAD:LICENSE")=="48b44a14480aab38316f4bf98671e0b6c18b400d", "Project license changed"
+          expected=[".github/workflows/blood-component-package.yml","blood/rosetta_core/.gitignore","blood/rosetta_core/BUILD-028.md","blood/rosetta_core/README.md","blood/rosetta_core/lib.blood","blood/rosetta_core/main.blood","blood/rosetta_core/package.blood","tools/blood/components/pack_source.py","tools/blood/components/package_component.py","tools/blood/components/source_profiles.json","tools/blood/components/windows_component_gate.py","tools/blood/components/windows_component_hooks.py","tools/blood/windows/UPSTREAM-MIT.txt","tools/blood/windows/pe_probe.py","tools/blood/windows/pins-windows.json","tools/blood/windows/stage_archive.py","tools/blood/windows/win_observe.py"]
+          assert sorted(git("diff","--name-only",base,head).splitlines())==expected, "Unexpected changed paths"
+          profile=json.loads(Path("tools/blood/components/source_profiles.json").read_bytes())["profiles"]["xeno-v065-main-028"]
+          assert profile["source_pin"]=={"base":base,"candidate":candidate}
+          assert profile["compiler_pin"]["version"]=="0.0.28"
+          assert hashlib.sha256(Path("tools/blood/windows/win_observe.py").read_bytes()).hexdigest()=="6fae5cfa6be645d4a861e4e8e0f5facfab04aa3e162d0222633b0d3d3ce28bbc"
+          print("CURRENT_BASE_PROVENANCE",head,base,candidate,"product_reference=23ccec4d",flush=True)
+      - name: Build and test from the packaged source (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/blood-0.0.28-linux-x86_64.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --output "$p" https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
+          kit="$RUNNER_TEMP/source.zip"
+          unpack="$RUNNER_TEMP/extracted source"
+          out="$RUNNER_TEMP/final output"
+          python tools/blood/components/package_component.py pack --kind xeno --zip "$kit"
+          echo 'b4d4c77f51c8a750bea2f68a200505ee1552a4847b40c55104002d2ba440c7e9  '"$kit" | sha256sum -c -
+          python -m zipfile -e "$kit" "$unpack"
+          echo '95a28acb2be0352d6b5e2c00d55c13b74ae3832c5fe8c376a8b038800ebb996f  '"$unpack/MANIFEST.json" | sha256sum -c -
+          python "$unpack/tools/blood/components/package_component.py" build --kind xeno --archive "$p" --out "$out"
+          "$out/rosetta_core-linux-x86_64" stage 0
+          python -c 'import json, pathlib,sys,hashlib; p=pathlib.Path(sys.argv[1]); r=json.loads((p/"build-receipt.json").read_bytes()); assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in r["output_sha256"].items())' "$out"
+          # Reuse and wrong-platform archives must not generate a success.
+          if python "$unpack/tools/blood/components/package_component.py" build --kind xeno --archive "$p" --out "$out"; then exit 17; fi
+          if python "$unpack/tools/blood/components/package_component.py" build --kind xeno --archive "$kit" --out "$RUNNER_TEMP/rejected"; then exit 18; fi
+          test ! -e "$RUNNER_TEMP/rejected"
+      - name: Build and test from the packaged source (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          if (!$vs) { throw 'Visual Studio x64 target unavailable' }
+          $cmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          $hostArch = if ('${{ matrix.runner }}' -eq 'windows-11-arm') { 'arm64' } else { 'x64' }
+          $setup = 'call "{0}" -no_logo -arch=x64 -host_arch={1} >nul && set' -f $cmd,$hostArch
+          $lines = & $env:ComSpec /d /c $setup
+          if ($LASTEXITCODE -ne 0) { throw 'x64 C++ setup failed' }
+          $allow = 'PATH','INCLUDE','LIB','LIBPATH','VSINSTALLDIR','VCINSTALLDIR','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','UniversalCRTSdkDir','UCRTVersion','VSCMD_ARG_TGT_ARCH'
+          foreach ($line in $lines) { if ($line -match '^([^=]+)=(.*)$' -and $allow -contains $Matches[1]) { [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process') } }
+          $py = Join-Path $env:pythonLocation 'python.exe'
+          $archive = Join-Path $env:RUNNER_TEMP 'blood-0.0.28-windows-x86_64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip' -OutFile $archive
+          $zip = Join-Path $env:RUNNER_TEMP 'source.zip'
+          $unpack = Join-Path $env:RUNNER_TEMP 'extracted source'
+          $out = Join-Path $env:RUNNER_TEMP 'final output'
+          & $py tools/blood/components/package_component.py pack --kind xeno --zip $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'b4d4c77f51c8a750bea2f68a200505ee1552a4847b40c55104002d2ba440c7e9') { throw 'Canonical source kit differs from reviewed bytes' }
+          & $py -m zipfile -e $zip $unpack
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath (Join-Path $unpack 'MANIFEST.json') -Algorithm SHA256).Hash.ToLowerInvariant() -ne '95a28acb2be0352d6b5e2c00d55c13b74ae3832c5fe8c376a8b038800ebb996f') { throw 'Fresh source manifest differs' }
+          $builder = Join-Path $unpack 'tools/blood/components/package_component.py'
+          & $py $builder build --kind xeno --archive $archive --out $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $out 'rosetta_core-windows-x64.exe') stage 0; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py -c 'import json,pathlib,sys,hashlib; p=pathlib.Path(sys.argv[1]); r=json.loads((p/"build-receipt.json").read_bytes()); assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in r["output_sha256"].items())' $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $py $builder build --kind xeno --archive $archive --out $out
+          if ($LASTEXITCODE -eq 0) { exit 17 }
+          $rejected = Join-Path $env:RUNNER_TEMP 'rejected'
+          & $py $builder build --kind xeno --archive $zip --out $rejected
+          if ($LASTEXITCODE -eq 0 -or (Test-Path -LiteralPath $rejected)) { exit 18 }
+          exit 0
+      - name: Verify only exact product, notices and receipts will be uploaded
+        shell: python
+        run: |
+          import hashlib, json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])/"final output"
+          win=os.environ["RUNNER_OS"]=="Windows"
+          product=("rosetta_core-windows-x64.exe" if win else "rosetta_core-linux-x86_64")
+          names={product,"LICENSE","BLOOD-LICENSE.txt","BLOOD-THIRD-PARTY-NOTICES.md","BLOOD-UNICODE-LICENSE.txt","build-receipt.json","SHA256SUMS.txt"}
+          entries={p.name:p for p in root.iterdir()}
+          assert set(entries)==names and all(p.is_file() and not p.is_symlink() for p in entries.values())
+          digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          expected={n:digest(p) for n,p in sorted(entries.items()) if n!="SHA256SUMS.txt"}
+          assert entries["SHA256SUMS.txt"].read_bytes()==("".join(h+"  "+n+"\n" for n,h in expected.items())).encode("ascii")
+          report=json.loads(entries["build-receipt.json"].read_bytes())
+          assert report["output_sha256"]=={n:h for n,h in expected.items() if n!="build-receipt.json"}
+          assert report["architecture"]==("Linux x86-64" if not win else ("x64 on ARM64 compatibility" if "${{ matrix.runner }}"=="windows-11-arm" else "native Windows x64"))
+          assert ("0.0.28" in report["compiler"]) and report["component"]=="xeno"
+          assert report["source_pin"]=={"base":"7283ac64064fc10dc6f73346b878d621d64ccbe3","candidate":"093804673a191609ccbaee33b9bb8773ba85f49f"}, "Wrong fresh source receipt"
+          assert report["component_smoke"]["valid_cases"]==23 and report["component_smoke"]["invalid_cases"]==19 and report["component_smoke"]["expected_oracle_exact"] is True
+          if win:
+              import sys
+              sys.path.insert(0,str(Path("tools/blood/windows").resolve()))
+              sys.path.insert(0,str(Path("tools/blood/components").resolve()))
+              from win_observe import run_observed
+              from windows_component_gate import xeno_fixtures,check_observed
+              from pe_probe import X64,ARM64
+              host=ARM64 if "${{ matrix.runner }}"=="windows-11-arm" else X64
+              allowed={x.upper() for x in ("PATH","PATHEXT","SystemRoot","WINDIR","SystemDrive","ComSpec","ProgramFiles","ProgramFiles(x86)","ProgramW6432","TEMP","TMP")}
+              env={k:v for k,v in os.environ.items() if k.upper() in allowed}
+              env.update(TEMP=os.environ["RUNNER_TEMP"],TMP=os.environ["RUNNER_TEMP"])
+              exe=root/product; sha=expected[product]
+              receipts=[]
+              good,bad=xeno_fixtures()
+              for args,value in good:
+                  observed,o,e=run_observed(exe,list(args),root,env,host,X64,timeout=10)
+                  assert check_observed(observed,sha,host)==0 and not e and o in ((value+"\n").encode(),(value+"\r\n").encode()),"Observed valid product mismatch"
+                  receipts.append([0,hashlib.sha256(o).hexdigest(),hashlib.sha256(e).hexdigest()])
+              for args in bad:
+                  observed,o,e=run_observed(exe,list(args),root,env,host,X64,timeout=10)
+                  assert check_observed(observed,sha,host)==2 and not o and e and b"PRIVATE_SENTINEL_NOT_DATA" not in e,"Observed malformed product mismatch"
+                  receipts.append([2,hashlib.sha256(o).hexdigest(),hashlib.sha256(e).hexdigest()])
+              assert len(receipts)==42
+              assert digest(exe)==sha
+              print("OBSERVED_CURRENT_WINDOWS",len(good),len(bad),host,sha,hashlib.sha256(json.dumps(receipts,separators=(",",":")).encode()).hexdigest(),flush=True)
+          print("Release-candidate exact contents",json.dumps(expected,sort_keys=True),flush=True)
+      - name: Upload qualified original component only (not a GitHub release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: xeno-v065-rosetta-blood-028-${{ matrix.runner }}
+          path: ${{ runner.temp }}/final output/
+          archive: true
+          if-no-files-found: error
+          include-hidden-files: false
+          overwrite: false
+          retention-days: 7
+# Isolated CI artifacts only; no tags, releases, deployments, secret access or default branch edits.
