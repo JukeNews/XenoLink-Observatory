@@ -35,7 +35,7 @@ jobs:
           unpack="$RUNNER_TEMP/extracted source"
           out="$RUNNER_TEMP/final output"
           python tools/blood/components/package_component.py pack --kind xeno --zip "$kit"
-          echo '177a4bc58def83bb1f1455f56dbc48f2f6e860a66e205bfcd0941b18fbcc144f  '"$kit" | sha256sum -c -
+          echo 'f89037be425b83eee7308c2a7f859904d241b60f4278dec8c3cc38eebd07f441  '"$kit" | sha256sum -c -
           python -m zipfile -e "$kit" "$unpack"
           python "$unpack/tools/blood/components/package_component.py" build --kind xeno --archive "$p" --out "$out"
           "$out/rosetta_core-linux-x86_64" stage 0
@@ -67,7 +67,7 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'final output'
           & $py tools/blood/components/package_component.py pack --kind xeno --zip $zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '177a4bc58def83bb1f1455f56dbc48f2f6e860a66e205bfcd0941b18fbcc144f') { throw 'Canonical source kit differs from reviewed bytes' }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'f89037be425b83eee7308c2a7f859904d241b60f4278dec8c3cc38eebd07f441') { throw 'Canonical source kit differs from reviewed bytes' }
           & $py -m zipfile -e $zip $unpack
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $builder = Join-Path $unpack 'tools/blood/components/package_component.py'
