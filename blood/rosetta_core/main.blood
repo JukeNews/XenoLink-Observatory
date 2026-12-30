@@ -1,0 +1,225 @@
+namespace rosetta_compiler
+
+// The CLI is an offline, bounded demonstration. The pure library API and
+// its framing/prefix semantics are unchanged.
+const CLI_MAX_NUMBER: u64 = 1000000000000
+const CLI_MAX_DECIMAL_CHARS: u64 = 20
+const CLI_MAX_BITS: u64 = 4096
+
+// ASCII decimal only. Check the next digit against the ceiling before
+// multiplying or adding so overlong and overflowing inputs are refused.
+fn decimal_bounded(s: str, ceiling: u64) -> Option<u64> {
+    let bytes = std.bytes.of_str(s)
+    if bytes.len() == 0 || bytes.len() > CLI_MAX_DECIMAL_CHARS { return .None }
+    let n: u64 = 0
+    for b in bytes {
+        if b < 48 || b > 57 { return .None }
+        let d = (b - 48).to_u64()
+        if n > ceiling / 10 || (n == ceiling / 10 && d > ceiling % 10) { return .None }
+        n = n * 10 + d
+    }
+    .Some(n)
+}
+
+// Empty is a valid bit vector for pack, not a valid SKI term. Reject junk
+// instead of silently discarding characters from an operand.
+fn to_bits(s: str) -> Option<Vec<bool>> {
+    let bytes = std.bytes.of_str(s)
+    if bytes.len() > CLI_MAX_BITS { return .None }
+    let bits = Vec.new<bool>()
+    for b in bytes {
+        if b == 49 { bits.push(true) }
+        else if b == 48 { bits.push(false) }
+        else { return .None }
+    }
+    .Some(bits)
+}
+
+// CLI terms have exactly one complete prefix tree. Track actual pending
+// node depths instead of the library decoder's open-slot stack length:
+// right-skewed trees must obey the same depth bound as left-skewed trees.
+fn complete_ski_term(bits: Vec<bool>, max_depth: u64) -> bool {
+    let pending = Vec.new<u64>()
+    pending.push(0)
+    let pos: u64 = 0
+    while pending.len() > 0 {
+        let depth = pending.pop() ?? (max_depth + 1)
+        if pos + 2 > bits.len() || depth > max_depth { return false }
+        let is_app = bits[pos] && bits[pos + 1]
+        pos = pos + 2
+        if is_app {
+            if depth == max_depth { return false }
+            pending.push(depth + 1)
+            pending.push(depth + 1)
+        }
+    }
+    pos == bits.len()
+}
+
+fn stage_of(n: u64) -> Option<Stage> {
+    match n {
+        0 => .Some(Stage.Idle),
+        1 => .Some(Stage.Presence),
+        2 => .Some(Stage.Recognition),
+        3 => .Some(Stage.Position),
+        4 => .Some(Stage.Mimicry),
+        5 => .Some(Stage.Orientation),
+        6 => .Some(Stage.Intention),
+        _ => .None,
+    }
+}
+
+fn stage_name(s: Stage) -> str {
+    match s {
+        Stage.Idle => "Idle",
+        Stage.Presence => "Presence",
+        Stage.Recognition => "Recognition",
+        Stage.Position => "Position",
+        Stage.Mimicry => "Mimicry",
+        Stage.Orientation => "Orientation",
+        Stage.Intention => "Intention",
+    }
+}
+
+/// CLI:
+/// prime|factor <ASCII decimal 0..1000000000000>, stage <0..6>,
+/// ski <one complete binary term>, pack <ASCII bits, possibly empty>.
+/// At most 20 decimal characters and 4096 bit characters. Invalid operands,
+/// missing/excess arguments and unknown commands: stderr, exit 2, no stdout.
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.len() != 2 {
+            std.sys.Stdio.eprintln("usage: rosetta_core prime|factor|stage|ski|pack <arg>")
+            return 2
+        }
+        let arg = a[1]
+        let out = if a[0] == "prime" {
+            let .Some(n) = decimal_bounded(arg, CLI_MAX_NUMBER) else {
+                std.sys.Stdio.eprintln("invalid prime operand: expected bounded ASCII decimal")
+                return 2
+            }
+            std.text.show(is_prime(n))
+        } else if a[0] == "factor" {
+            let .Some(n) = decimal_bounded(arg, CLI_MAX_NUMBER) else {
+                std.sys.Stdio.eprintln("invalid factor operand: expected bounded ASCII decimal")
+                return 2
+            }
+            match factor_semiprime(n) {
+                .Some(pair) => "${std.text.show(pair.0)} ${std.text.show(pair.1)}",
+                .None => "none",
+            }
+        } else if a[0] == "stage" {
+            let .Some(n) = decimal_bounded(arg, 6) else {
+                std.sys.Stdio.eprintln("invalid stage operand: expected ASCII decimal 0..6")
+                return 2
+            }
+            let .Some(cur) = stage_of(n) else {
+                std.sys.Stdio.eprintln("invalid stage operand")
+                return 2
+            }
+            let next = next_stage(cur)
+            let legal = next is .Some(n) && can_advance(cur, n)
+            match next {
+                .Some(n) => "${stage_name(cur)} -> ${stage_name(n)} legal=${std.text.show(legal)}",
+                .None => "${stage_name(cur)} -> end",
+            }
+        } else if a[0] == "ski" {
+            let .Some(bits) = to_bits(arg) else {
+                std.sys.Stdio.eprintln("invalid ski operand: expected bounded ASCII bits")
+                return 2
+            }
+            let count = bits.len()
+            if !complete_ski_term(bits, 16) {
+                std.sys.Stdio.eprintln("invalid ski operand: incomplete, trailing or excessive-depth term")
+                return 2
+            }
+            let encoded = encode_ops({ let o = Vec.new<u8>(); o.push(OP_S); o.push(OP_K); o.push(OP_I); o })
+            let .Some(d) = decode_ops(bits, 16) else {
+                std.sys.Stdio.eprintln("invalid ski operand: incomplete or excessive-depth term")
+                return 2
+            }
+            if d.consumed != count {
+                std.sys.Stdio.eprintln("invalid ski operand: trailing bits after term")
+                return 2
+            }
+            "ops=${std.text.show(d.ops.len())} consumed=${std.text.show(d.consumed)} reencoded_bits=${std.text.show(encoded.len())}"
+        } else if a[0] == "pack" {
+            let .Some(bits) = to_bits(arg) else {
+                std.sys.Stdio.eprintln("invalid pack operand: expected bounded ASCII bits")
+                return 2
+            }
+            let bytes = bits_to_bytes(bits)
+            let back = bytes_to_bits(bytes)
+            "bytes=${std.text.show(bytes.len())} bits=${std.text.show(back.len())}"
+        } else {
+            std.sys.Stdio.eprintln("usage: rosetta_core prime|factor|stage|ski|pack <arg>")
+            return 2
+        }
+        std.sys.Stdio.write_out(std.bytes.of_str("${out}\n"))?
+        return 0
+    }
+}
+
+test "strict bounded decimal parsing" {
+    assert decimal_bounded("0", CLI_MAX_NUMBER) == Option.Some(0)
+    assert decimal_bounded("00000000000000000097", CLI_MAX_NUMBER) == Option.Some(97)
+    assert decimal_bounded("97", CLI_MAX_NUMBER) == Option.Some(97)
+    assert decimal_bounded("1000000000000", CLI_MAX_NUMBER) == Option.Some(CLI_MAX_NUMBER)
+    assert decimal_bounded("1000000000001", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("18446744073709551615", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("18446744073709551616", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("000000000000000000097", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("abc", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("+97", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("-97", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded(" 97", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("97 ", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("9.7", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("9e7", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("９７", CLI_MAX_NUMBER).is_none()
+    assert decimal_bounded("6", 6) == Option.Some(6)
+    assert decimal_bounded("7", 6).is_none()
+}
+
+test "strict bounded bit parsing" {
+    let .Some(b) = to_bits("1010") else { assert false }
+    assert b.len() == 4
+    assert b[0] && !b[1] && b[2] && !b[3]
+    let .Some(empty) = to_bits("") else { assert false }
+    assert empty.len() == 0
+    assert to_bits("10x01").is_none()
+    assert to_bits("01 01").is_none()
+    assert to_bits("01\n").is_none()
+    assert to_bits("０１").is_none()
+}
+
+
+fn skewed_term(depth: u64, right: bool) -> Vec<bool> {
+    let bits = Vec.new<bool>()
+    for i in 0..depth {
+        bits.push(true); bits.push(true)
+        if right { bits.push(false); bits.push(false) }
+    }
+    bits.push(false); bits.push(false)
+    if !right {
+        for i in 0..depth { bits.push(false); bits.push(false) }
+    }
+    bits
+}
+
+test "one complete SKI tree with symmetric actual depth" {
+    assert complete_ski_term(skewed_term(16, false), 16)
+    assert complete_ski_term(skewed_term(16, true), 16)
+    assert !complete_ski_term(skewed_term(17, false), 16)
+    assert !complete_ski_term(skewed_term(17, true), 16)
+    let .Some(balanced) = to_bits("11110001111000") else { assert false }
+    assert complete_ski_term(balanced, 16)
+    let .Some(trailing) = to_bits("0000") else { assert false }
+    assert !complete_ski_term(trailing, 16)
+    let .Some(truncated) = to_bits("1100") else { assert false }
+    assert !complete_ski_term(truncated, 16)
+    let .Some(empty) = to_bits("") else { assert false }
+    assert !complete_ski_term(empty, 16)
+}
