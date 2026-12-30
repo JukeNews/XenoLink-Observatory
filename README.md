@@ -7,7 +7,7 @@
 
 **Dedicated software built to probe for alien, extraterrestrial, and otherworldly contact—without fooling yourself.**
 
-XenoLink Observatory (`v0.6.4`) is a local-first toolkit for Windows and Linux with a desktop app and a command-line interface. It searches for signs of contact across **three distinct frontiers**—deep-space radio signals, unusual events in the sky and on the ground, and unexpected patterns in streams of random bits.
+XenoLink Observatory is a local-first desktop and command-line toolkit for Windows and Linux. It helps you investigate possible signs of extraterrestrial contact across three areas: deep-space radio signals, unusual events in the sky and on the ground, and unexpected patterns in random-bit streams.
 
 A promising signal can come from a solar storm, a nearby transmitter, a passing aircraft, or a software artifact. XenoLink helps you check those explanations first. It monitors six live NOAA and NASA space-weather feeds and can use `rtl_tcp` radio receivers and `dump1090` aircraft tracks. You can analyze Blimpy/TurboSETI HDF5 waterfalls, check the analysis against Voyager 1’s recorded radio carrier, test a hardware random number generator for bias, and run two-phase blinded field experiments.
 
@@ -15,7 +15,7 @@ For unfamiliar bitstreams, XenoLink can measure structure and complexity without
 
 *Synthetic benchmarks have their own controls, including `--simulate`, `demo`, and dedicated buttons in the desktop app.*
 
-[**Download XenoLink.exe for Windows x64**](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/latest/download/XenoLink.exe) · [**Download Linux x86_64 (.tar.gz)**](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/latest/download/xenolink-linux-x86_64.tar.gz) · [Release notes & checksums](https://github.com/Tralalerotralala-png/XenoLink-Observatory/releases/latest) · [Build from source](docs/build.md)
+[**Download XenoLink.exe for Windows x64**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/XenoLink.exe) · [**Download Linux x86_64 (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-linux-x86_64.tar.gz) · [Release notes & checksums](https://github.com/JukeNews/XenoLink-Observatory/releases/latest) · [Build from source](docs/build.md)
 
 ## Start a Sun Watch
 
