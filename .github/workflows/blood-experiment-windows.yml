@@ -21,7 +21,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 1
+      - name: Fetch only the immutable pre-change reference for differential tests
+        shell: pwsh
+        run: |
+          git -c credential.helper= fetch --no-tags --depth=1 https://github.com/JukeNews/XenoLink-Observatory.git 9a2b11df53264dd2c835dcf66f9fc7623134c1e7
+          exit $LASTEXITCODE
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
