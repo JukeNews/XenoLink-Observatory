@@ -26,7 +26,7 @@
           "experimental": true,
           "execution_verified": false,
           "native_arm64_supported": false,
-          "foundation_pins_sha256": "0130cf8360fa5a2d3b58a890e3c5d4d800aead2dfdae6331cf9c20021a86dc8a"
+          "foundation_pins_sha256": "41c6a2003d03a1163a5f2e6205da4b59e06e11c8707cb06fa7eb224730b951bb"
         }
       }
     },
@@ -55,7 +55,7 @@
           "experimental": true,
           "execution_verified": false,
           "native_arm64_supported": false,
-          "foundation_pins_sha256": "0130cf8360fa5a2d3b58a890e3c5d4d800aead2dfdae6331cf9c20021a86dc8a"
+          "foundation_pins_sha256": "41c6a2003d03a1163a5f2e6205da4b59e06e11c8707cb06fa7eb224730b951bb"
         }
       }
     },
@@ -85,7 +85,35 @@
           "experimental": true,
           "execution_verified": false,
           "native_arm64_supported": false,
-          "foundation_pins_sha256": "0130cf8360fa5a2d3b58a890e3c5d4d800aead2dfdae6331cf9c20021a86dc8a"
+          "foundation_pins_sha256": "41c6a2003d03a1163a5f2e6205da4b59e06e11c8707cb06fa7eb224730b951bb"
+        }
+      }
+    },
+    "xeno-r1-028": {
+      "repo": "JukeNews/XenoLink-Observatory",
+      "source_pin": {
+        "base": "9a2b11df53264dd2c835dcf66f9fc7623134c1e7",
+        "candidate": "91ab89489c08f3f0216ceff8dcb52027f0c8cfcb"
+      },
+      "source_sha256": {
+        "LICENSE": "78fefd8c43863fbf2f9e37f40c163fe71b9c03beea7d7868e9b54700f6e1a3e4",
+        "blood/rosetta_core/main.blood": "580892fe1b14d056dd5f5b2a0d12090f25b1fed6355299cdcfb7355b33522980",
+        "blood/rosetta_core/lib.blood": "469d109926bfcfb7344f62a8c6698d583b5febeaf95a9cc0113152d2c0f73ada",
+        "blood/rosetta_core/package.blood": "e636680d7f2fb1961945bd134226bacc26d1f7680a311e7b6d509513d6b1cdf4"
+      },
+      "compiler_pin": {
+        "version": "0.0.28",
+        "linux_archive_sha256": "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b",
+        "linux_compiler_sha256": "988ce52183d0709b86602a9cc49d8a83282b25a636c196c384806868568cba10",
+        "scope": "Source-pinned platform canary. A green run is required separately on each route.",
+        "windows_static_pin": {
+          "archive_sha256": "096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b",
+          "archive_bytes": 129425723,
+          "blood_exe_sha256": "e2a1d678905cff4d0b4b49f8431a51142958643cea372db82a0faef96617b911",
+          "abi": "x86_64-pc-windows-msvc",
+          "experimental": true,
+          "native_arm64_supported": false,
+          "foundation_pins_sha256": "41c6a2003d03a1163a5f2e6205da4b59e06e11c8707cb06fa7eb224730b951bb"
         }
       }
     }
