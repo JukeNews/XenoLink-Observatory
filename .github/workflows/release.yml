@@ -125,7 +125,7 @@ jobs:
           tar -C "$RUNNER_TEMP" -xzf dist/xenolink-macos-${{ matrix.arch }}.tar.gz
           cd "$RUNNER_TEMP/xenolink-macos-${{ matrix.arch }}"
           ./xenolink --help
-          XENOLINK_DATA_DIR="$RUNNER_TEMP/observatory-test" perl -e 'alarm 90; exec @ARGV' ./XenoLink --smoke-test
+          XENOLINK_DATA_DIR="$RUNNER_TEMP/observatory-test" perl -e 'alarm 90; exec @ARGV' ./XenoLink.app/Contents/MacOS/XenoLink --smoke-test
       - uses: actions/upload-artifact@v4
         with:
           name: macos-release-${{ matrix.arch }}

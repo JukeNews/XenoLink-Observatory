@@ -33,7 +33,7 @@ python -m PyInstaller "$@" \
   --distpath "$APP" --workpath target/pyi --specpath target \
   --add-data "$ROOT/assets:assets" --add-binary "$ROOT/target/engine.exe:." \
   --collect-all hdf5plugin --log-level WARN src/windows.py
-if [ ! -e "$APP/XenoLink" ] && [ ! -d "$APP/XenoLink.app" ]; then
+if [ ! -d "$APP/XenoLink.app" ] && [ ! -f "$APP/XenoLink" ]; then
   echo "PyInstaller did not produce XenoLink" >&2
   exit 1
 fi
@@ -42,8 +42,8 @@ cp assets/mark.png assets/mark.svg "$APP/assets/"
 cp README.md LICENSE update_check.py "$APP/"
 python tools/notices.py
 cp dist/ThirdPartyNotices.txt "$APP/"
-if [ -f "$APP/XenoLink" ]; then
-  chmod +x "$APP/XenoLink"
-fi
 chmod +x "$APP/xenolink"
+if [ -d "$APP/XenoLink.app" ]; then
+  chmod +x "$APP/XenoLink.app/Contents/MacOS/XenoLink"
+fi
 tar -C "$STAGE" -czf "dist/xenolink-macos-$ARCH.tar.gz" "xenolink-macos-$ARCH"

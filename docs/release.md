@@ -27,15 +27,15 @@ All desktop builds include the Rust engine, Python, Tk and HDF5 support. No sepa
 - **[Windows x64 · XenoLink.exe](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/XenoLink.exe)** — save the unsigned executable in a permanent folder and double-click it.
 - **[Linux x86_64 · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/xenolink-linux-x86_64.tar.gz)** — extract the archive on a desktop Linux system and run the capitalized `XenoLink` launcher. Built on Ubuntu 22.04 for glibc-based systems.
 - **[Linux arm64 · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-linux-aarch64.tar.gz)** — extract the archive on an arm64 desktop Linux system and run `./xenolink-linux-aarch64/XenoLink`.
-- **[macOS Apple Silicon · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-arm64.tar.gz)** — extract the archive and run `./xenolink-macos-arm64/XenoLink` (or open `XenoLink.app`).
-- **[macOS Intel · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-x86_64.tar.gz)** — extract the archive and run `./xenolink-macos-x86_64/XenoLink` (or open `XenoLink.app`).
+- **[macOS Apple Silicon · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-arm64.tar.gz)** — extract the archive and open `XenoLink.app` (or run `./xenolink-macos-arm64/XenoLink.app/Contents/MacOS/XenoLink`).
+- **[macOS Intel · tar.gz](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-x86_64.tar.gz)** — extract the archive and open `XenoLink.app` (or run `./xenolink-macos-x86_64/XenoLink.app/Contents/MacOS/XenoLink`).
 
 ```sh
 tar -xzf xenolink-linux-x86_64.tar.gz
 ./xenolink-linux-x86_64/XenoLink
 ```
 
-**macOS note:** the binaries are unsigned. If macOS blocks one, run `xattr -d com.apple.quarantine ./XenoLink` (or the downloaded archive's app bundle) or allow it in **System Settings > Privacy & Security**.
+**macOS note:** the binaries are unsigned. If macOS blocks one, run `xattr -dr com.apple.quarantine ./XenoLink.app` (or `xattr -d com.apple.quarantine ./xenolink`) or allow it in **System Settings > Privacy & Security**.
 
 The Linux archive also includes the lowercase `xenolink` CLI. A [Windows CLI ZIP](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/xenolink-cli-windows-x86_64.zip) is available separately. Verify your download against [SHA256SUMS.txt](https://github.com/JukeNews/XenoLink-Observatory/releases/download/v0.6.5/SHA256SUMS.txt).
 
