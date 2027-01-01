@@ -63,8 +63,7 @@ jobs:
             --exclude='00-INDEX.md' \
             --exclude='docs/drafts/' \
             --exclude='rust-toolchain.toml' \
-            --exclude='.env' \
-            --exclude='.env.*' \
+            --exclude='.env*' \
             --exclude='*.pem' \
             --exclude='*.key' \
             --exclude='*.p12' \
