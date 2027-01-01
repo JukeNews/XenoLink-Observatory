@@ -1,0 +1,53 @@
+name: XenoLink native macOS ARM64 Rust CLI package dry-run
+on:
+  push:
+    branches: ['experiment/macos-arm64-rust-cli-package']
+    paths: ['tests/macos_cli_package.py','.github/workflows/macos-cli-package-dry-run.yml']
+permissions:
+  contents: read
+concurrency:
+  group: xenolink-macos-cli-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-cli:
+    if: github.repository == 'JukeNews/XenoLink-Observatory' && github.event_name == 'push' && github.ref == 'refs/heads/experiment/macos-arm64-rust-cli-package'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Confirm exact product source and native Rust host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -sm)" = 'Darwin arm64'
+          rustc -vV | tee "$RUNNER_TEMP/rust-host.txt"
+          grep -Fx 'host: aarch64-apple-darwin' "$RUNNER_TEMP/rust-host.txt"
+          cargo --version
+          test "$(git hash-object Cargo.toml)" = 7cea067a26662a3a5d3e51c3bf8beb5b0f6a49af
+          test "$(git hash-object Cargo.lock)" = a5d87be765c1be66912c005e43ca69ac0d020772
+          test "$(git hash-object src/main.rs)" = 134029a6ef38b8809c021bc681e2e81d2f11d127
+          test "$(git hash-object src/lib.rs)" = 819bb307c82edf330ecdbf0b930cb5269cf834ce
+          test "$(git hash-object src/aegis_sandbox.rs)" = 5fbb56eab3016914f9904cbf2b52a27790486abf
+          test "$(git hash-object src/hardware.rs)" = 590407b63144cd69171918a9855689427e7a8992
+          test "$(git hash-object src/protocol_v2.rs)" = c5376c26e37d9d9618982f9edbc016d118f3cab8
+          test "$(git hash-object src/conjectures.rs)" = 71366fdf27697f47ddef759b10838ee83d82d522
+      - name: Compile offline and run selected pure synthetic Rust tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo clippy --all-targets --locked --offline -- -D warnings
+          for t in tests::sha256_matches_nist_vectors hardware::tests::fft_radix2_matches_naive_dft conjectures::tests::null_manifold_separates_structured_anomaly_from_natural_background conjectures::tests::entangled_witness_distinguishes_dat_from_pap_and_rejects_tiny_samples conjectures::tests::unitary_veto_suppresses_musical_noise_and_catches_wise_psf_blend protocol_v2::tests::blc1_filter_catches_intermodulation_lookalike_and_passes_injection protocol_v2::tests::triangulates_3d_target_from_two_observatories; do
+            cargo test --locked --offline --lib "$t" -- --exact | tee "$RUNNER_TEMP/xeno-test.txt"
+            grep -F 'test result: ok. 1 passed; 0 failed' "$RUNNER_TEMP/xeno-test.txt"
+          done
+          cargo build --release --locked --offline
+      - name: Verify extracted CLI package with synthetic cases only
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/xeno-mac-cli.XXXXXX")"
+          python3 -B tests/macos_cli_package.py target/release/xenolink "$work"
