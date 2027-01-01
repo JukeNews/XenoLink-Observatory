@@ -1,0 +1,46 @@
+name: XenoLink Blood 0.0.30 native Linux x64 pure CLI
+on:
+  push:
+    branches: ['experiment/blood-030-xeno-linux-x64']
+    paths:
+      - 'blood/linuxx64030/**'
+      - '.github/workflows/blood-030-xeno-linux-x64.yml'
+permissions:
+  contents: read
+concurrency:
+  group: xeno-blood-linux-x64030
+  cancel-in-progress: true
+jobs:
+  native-linux-x64:
+    if: github.repository == 'JukeNews/XenoLink-Observatory' && github.event_name == 'push' && github.ref == 'refs/heads/experiment/blood-030-xeno-linux-x64'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            /blood/rosetta_core/lib.blood
+            /blood/rosetta_core/main.blood
+            /blood/rosetta_core/package.blood
+            /tools/blood/components/windows_component_gate.py
+            /LICENSE
+            /blood/macos030/census_arm.py
+            /blood/linuxx64030/
+          sparse-checkout-cone-mode: false
+      - name: Verify exact official compiler and run pure synthetic x64 CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -sm)" = 'Linux x86_64'
+          export BLOOD_CC="$(command -v clang-18)"
+          "$BLOOD_CC" --version
+          "$BLOOD_CC" -dumpmachine | grep -E '^x86_64'
+          command -v ld.lld-18
+          work="$(mktemp -d "$RUNNER_TEMP/xeno-linux-x64030.XXXXXX")"
+          archive="$work/blood-linux-x86_64.tar.gz"
+          curl --fail --location --proto '=https' --tlsv1.2 --retry 2 'https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz' -o "$archive"
+          printf '%s  %s\n' 634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab "$archive" | sha256sum -c -
+          python3 -B blood/linuxx64030/run.py "$archive" "$work"
