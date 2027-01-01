@@ -1,0 +1,27 @@
+name: XenoLink macOS ARM64 CLI updater review (mocked)
+on:
+  push:
+    branches: ['experiment/macos-arm64-cli-update-review']
+    paths: ['update_check.py','tests/macos_cli_update_review.py','docs/macos-cli-update-review.md','.github/workflows/macos-cli-update-review.yml']
+permissions:
+  contents: read
+concurrency:
+  group: xenolink-macos-cli-update-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mocked-review:
+    if: github.repository == 'JukeNews/XenoLink-Observatory' && github.event_name == 'push' && github.ref == 'refs/heads/experiment/macos-arm64-cli-update-review'
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Run synthetic updater review tests without actual HTTP or browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -sm)" = 'Darwin arm64'
+          python3 -B tests/macos_cli_update_review.py
