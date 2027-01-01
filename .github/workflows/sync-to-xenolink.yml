@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+name: Sync to xenolink
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-to-xenolink-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Open sync PR on JukeNews/xenolink
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        !contains(github.event.head_commit.message, '[sync]') &&
+        !contains(github.event.head_commit.message, '[skip sync]') &&
+        github.actor != 'github-actions[bot]'
+      )
+    steps:
+      - name: Check SYNC_TOKEN secret
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::Missing SYNC_TOKEN repository secret. Add a fine-grained PAT with Contents (R/W) and Pull requests (R/W) on JukeNews/XenoLink-Observatory and JukeNews/xenolink."
+            exit 1
+          fi
+
+      - name: Checkout source (JukeNews/XenoLink-Observatory)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: src-repo
+          persist-credentials: false
+
+      - name: Checkout target (JukeNews/xenolink)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: JukeNews/xenolink
+          ref: main
+          token: ${{ secrets.SYNC_TOKEN }}
+          path: dst-repo
+
+      - name: Sync shared tree (preserving private-only paths) and open PR
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          TARGET_REPO: JukeNews/xenolink
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          SYNC_BRANCH="sync/from-observatory-${SHORT_SHA}"
+
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/sync-*.yml' \
+            --exclude='00-INDEX.md' \
+            --exclude='docs/drafts/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='*.pem' \
+            --exclude='*.key' \
+            --exclude='*.p12' \
+            --exclude='*.pfx' \
+            --exclude='*.jks' \
+            --exclude='*.keystore' \
+            --exclude='*.secret' \
+            --exclude='*.token' \
+            --exclude='secrets/' \
+            --exclude='private/' \
+            --exclude='/target/' \
+            --exclude='__pycache__/' \
+            --exclude='/.ruff_cache/' \
+            --exclude='/dist/' \
+            --exclude='/.unslop-anything/' \
+            src-repo/ dst-repo/
+
+          cd dst-repo
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Partner repo is already in sync; no PR needed."
+            exit 0
+          fi
+
+          git checkout -b "$SYNC_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "sync: mirror ${GITHUB_REPOSITORY}@${SHORT_SHA} [sync]"
+          git push origin "$SYNC_BRANCH"
+
+          gh pr create \
+            --repo "$TARGET_REPO" \
+            --base main \
+            --head "$SYNC_BRANCH" \
+            --title "sync: mirror ${GITHUB_REPOSITORY}@${SHORT_SHA} [sync]" \
+            --body "Automated public-to-private sync from ${GITHUB_REPOSITORY}@${SHORT_SHA}. Preserves private-only paths. Includes [sync] marker to prevent reverse-sync loops."
