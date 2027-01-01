@@ -25,12 +25,11 @@ trap cleanup EXIT
 APP="$STAGE/xenolink-macos-$ARCH"
 mkdir -p "$APP/assets"
 cp target/release/xenolink target/engine.exe
-ICON=()
+set -- --noconfirm --onefile --windowed --noupx --name XenoLink
 if [ -f assets/xenolink.icns ]; then
-  ICON=(--icon assets/xenolink.icns)
+  set -- "$@" --icon assets/xenolink.icns
 fi
-python -m PyInstaller --noconfirm --onefile --windowed --noupx --name XenoLink \
-  "${ICON[@]}" \
+python -m PyInstaller "$@" \
   --distpath "$APP" --workpath target/pyi --specpath target \
   --add-data "$ROOT/assets:assets" --add-binary "$ROOT/target/engine.exe:." \
   --collect-all hdf5plugin --log-level WARN src/windows.py
