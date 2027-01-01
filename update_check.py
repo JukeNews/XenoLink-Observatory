@@ -1,5 +1,7 @@
 """Optional update companion. Python 3.10+, no third-party dependencies."""
 import argparse
+import hashlib
+import platform
 import json
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import urllib.parse
 import webbrowser
 
 PROJECT = "XenoLink-Observatory"
@@ -70,11 +73,126 @@ def release_tag(releases):
     return max(tags, key=version, default=None)
 
 
+MAC_CLI_ASSET = "xenolink-cli-macos-arm64.tar.gz"
+CHECKSUM_ASSET = "SHA256SUMS.txt"
+MAX_MAC_CLI_BYTES = 64 * 1024 * 1024
+MAX_CHECKSUM_BYTES = 64 * 1024
+MAC_TAG = re.compile(r"v(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}")
+
+
+def _latest_mac_release(releases):
+    """Only the newest canonical stable release may be offered; no fallback."""
+    if not isinstance(releases, list) or any(not isinstance(r, dict) for r in releases):
+        raise ValueError("Invalid release list")
+    stable = [r for r in releases
+              if r.get("draft") is False and r.get("prerelease") is False
+              and isinstance(r.get("tag_name"), str)
+              and MAC_TAG.fullmatch(r["tag_name"])]
+    if not stable:
+        return None
+    newest = max(stable, key=lambda r: version(r["tag_name"]))
+    if sum(r["tag_name"] == newest["tag_name"] for r in stable) != 1:
+        raise ValueError("Ambiguous stable release metadata")
+    return newest
+
+
+def _mac_asset(release, name, cap):
+    assets = release.get("assets")
+    if not isinstance(assets, list) or any(not isinstance(a, dict) for a in assets):
+        raise ValueError("Invalid release assets")
+    matches = [a for a in assets if a.get("name") == name]
+    if len(matches) != 1:
+        raise ValueError("Missing or ambiguous " + name)
+    asset = matches[0]
+    expected = URL + "/releases/download/" + release["tag_name"] + "/" + name
+    digest = asset.get("digest")
+    size = asset.get("size")
+    if (asset.get("state") != "uploaded"
+            or asset.get("browser_download_url") != expected
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+            or type(size) is not int or not 1 <= size <= cap):
+        raise ValueError("Unverified asset metadata: " + name)
+    return expected, digest[7:], size
+
+
+def _checksum_url_ok(url):
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and parts.netloc in (
+        "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
+
+
+class _ChecksumRedirect(urllib.request.HTTPRedirectHandler):
+    """Only official HTTPS asset endpoints; this never downloads an executable."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _checksum_url_ok(newurl):
+            raise ValueError("Unexpected checksum redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _read_mac_checksum(url, limit):
+    if not _checksum_url_ok(url):
+        raise ValueError("Unexpected checksum URL")
+    req = urllib.request.Request(url, headers={"User-Agent": PROJECT + "-update-check"})
+    with urllib.request.build_opener(_ChecksumRedirect()).open(req, timeout=12) as response:
+        if not _checksum_url_ok(response.geturl()):
+            raise ValueError("Unexpected checksum response URL")
+        return response.read(limit + 1)
+
+
+def _match_mac_checksum(raw, size, digest, package_digest):
+    if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Checksum file does not match release metadata")
+    text = raw.decode("ascii")
+    rows = []
+    for line in text.splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
+        if match and match.group(2) == MAC_CLI_ASSET:
+            rows.append(match.group(1).lower())
+    if rows != [package_digest]:
+        raise ValueError("Mac package checksum missing, ambiguous or mismatched")
+
+
+def review_mac_package(releases, check_only):
+    release = _latest_mac_release(releases)
+    if release is None or version(release["tag_name"]) <= version(VERSION):
+        print(PROJECT, "has no newer stable release.")
+        return
+    tag = release["tag_name"]
+    try:
+        _, package_digest, _ = _mac_asset(release, MAC_CLI_ASSET, MAX_MAC_CLI_BYTES)
+        checksum_url, checksum_digest, checksum_size = _mac_asset(
+            release, CHECKSUM_ASSET, MAX_CHECKSUM_BYTES)
+        raw = _read_mac_checksum(checksum_url, checksum_size)
+        _match_mac_checksum(raw, checksum_size, checksum_digest, package_digest)
+    except (ValueError, OSError) as exc:
+        print(f"{PROJECT} {tag}: no verified macOS ARM64 CLI package offered ({exc}).")
+        return
+    page = URL + "/releases/tag/" + tag
+    message = (f"{PROJECT} {tag}: macOS ARM64 CLI package {MAC_CLI_ASSET} available for review."
+               f"\nDeclared SHA-256: {package_digest}"
+               "\nRelease checksum matches declared package digest; still verify downloaded bytes."
+               "\nCLI only. This check does not download or install the package.")
+    if check_only:
+        print(message)
+    elif approve(message + "\nOpen the official release page? " + page, False):
+        webbrowser.open(page)
+
+
 def update_package(check_only):
     req = urllib.request.Request("https://api.github.com/repos/JukeNews/" + PROJECT + "/releases?per_page=30",
                                  headers={"User-Agent": PROJECT + "-update-check"})
     with urllib.request.urlopen(req, timeout=12) as response:
-        tag = release_tag(json.loads(response.read(4_000_000)))
+        raw = response.read(4_000_001)
+    if len(raw) > 4_000_000:
+        raise ValueError("Release list exceeds size limit")
+    releases = json.loads(raw)
+    if platform.system() == "Darwin":
+        if platform.machine().lower() not in ("arm64", "aarch64"):
+            print(PROJECT, "has no verified package for this macOS process architecture.")
+            return
+        return review_mac_package(releases, check_only)
+    tag = release_tag(releases)
     if tag is None or version(tag) <= version(VERSION):
         print(PROJECT, "has no newer stable release.")
         return
