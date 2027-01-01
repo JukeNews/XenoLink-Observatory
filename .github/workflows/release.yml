@@ -62,7 +62,15 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -81,21 +89,54 @@ jobs:
         run: bash tools/build_linux.sh
       - name: Test extracted standalone desktop
         run: |
-          tar -C "$RUNNER_TEMP" -xzf dist/xenolink-linux-x86_64.tar.gz
-          cd "$RUNNER_TEMP/xenolink-linux-x86_64"
+          tar -C "$RUNNER_TEMP" -xzf dist/xenolink-linux-${{ matrix.arch }}.tar.gz
+          cd "$RUNNER_TEMP/xenolink-linux-${{ matrix.arch }}"
           ./xenolink --help
           XENOLINK_DATA_DIR="$RUNNER_TEMP/observatory-test" timeout 90 xvfb-run -a ./XenoLink --smoke-test
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-release
-          path: dist/xenolink-linux-x86_64.tar.gz
+          name: linux-release-${{ matrix.arch }}
+          path: dist/xenolink-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest     # Apple Silicon
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --upgrade pip -r tools/requirements.txt
+      - run: bash tools/build_macos.sh
+      - name: Test extracted standalone
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf dist/xenolink-macos-${{ matrix.arch }}.tar.gz
+          cd "$RUNNER_TEMP/xenolink-macos-${{ matrix.arch }}"
+          ./xenolink --help
+          XENOLINK_DATA_DIR="$RUNNER_TEMP/observatory-test" perl -e 'alarm 90; exec @ARGV' ./XenoLink --smoke-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-release-${{ matrix.arch }}
+          path: dist/xenolink-macos-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -110,5 +151,5 @@ jobs:
         run: |
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft \
-            --title "XenoLink Observatory $GITHUB_REF_NAME · Windows and Linux" \
+            --title "XenoLink Observatory $GITHUB_REF_NAME · Windows, macOS and Linux" \
             --notes-file docs/release.md

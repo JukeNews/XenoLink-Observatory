@@ -7,7 +7,7 @@
 
 **Dedicated software built to probe for alien, extraterrestrial, and otherworldly contact—without fooling yourself.**
 
-XenoLink Observatory is a local-first desktop and command-line toolkit for Windows and Linux. It helps you investigate possible signs of extraterrestrial contact across three areas: deep-space radio signals, unusual events in the sky and on the ground, and unexpected patterns in random-bit streams.
+XenoLink Observatory is a local-first desktop and command-line toolkit for Windows, macOS and Linux. It helps you investigate possible signs of extraterrestrial contact across three areas: deep-space radio signals, unusual events in the sky and on the ground, and unexpected patterns in random-bit streams.
 
 A promising signal can come from a solar storm, a nearby transmitter, a passing aircraft, or a software artifact. XenoLink helps you check those explanations first. It monitors six live NOAA and NASA space-weather feeds and can use `rtl_tcp` radio receivers and `dump1090` aircraft tracks. You can analyze Blimpy/TurboSETI HDF5 waterfalls, check the analysis against Voyager 1’s recorded radio carrier, test a hardware random number generator for bias, and run two-phase blinded field experiments.
 
@@ -15,7 +15,7 @@ For unfamiliar bitstreams, XenoLink can measure structure and complexity without
 
 *Synthetic benchmarks have their own controls, including `--simulate`, `demo`, and dedicated buttons in the desktop app.*
 
-[**Download XenoLink.exe for Windows x64**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/XenoLink.exe) · [**Download Linux x86_64 (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-linux-x86_64.tar.gz) · [Release notes & checksums](https://github.com/JukeNews/XenoLink-Observatory/releases/latest) · [Build from source](docs/build.md)
+[**Download XenoLink.exe for Windows x64**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/XenoLink.exe) · [**Linux x86_64 (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-linux-x86_64.tar.gz) · [**Linux arm64 (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-linux-aarch64.tar.gz) · [**macOS Apple Silicon (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-arm64.tar.gz) · [**macOS Intel (.tar.gz)**](https://github.com/JukeNews/XenoLink-Observatory/releases/latest/download/xenolink-macos-x86_64.tar.gz) · [Release notes & checksums](https://github.com/JukeNews/XenoLink-Observatory/releases/latest) · [Build from source](docs/build.md)
 
 ## Start a Sun Watch
 
@@ -63,10 +63,12 @@ Every panel, Operations Deck button, live telemetry card, and run button in the 
 | **Integral protons (>=10 MeV)** | [NOAA SWPC](https://services.swpc.nasa.gov/json/goes/primary/integral-protons-1-day.json) GOES solar radiation storm flux |
 | **RTSW Magnetometer (`Bt`/`Bz`)** | [NOAA SWPC](https://services.swpc.nasa.gov/json/rtsw/rtsw_mag_1m.json) DSCOVR/ACE interplanetary magnetic field |
 
-## Quick Start (Windows, Linux & CLI)
+## Quick Start (Windows, macOS, Linux & CLI)
 
 - **Windows GUI:** Save `XenoLink.exe` in a permanent folder and double-click it (standalone, unsigned — verify `Get-FileHash .\XenoLink.exe -Algorithm SHA256` against `SHA256SUMS.txt`). Session data stays in `%USERPROFILE%\Documents\XenoLink\<UTC session>` (override anywhere with `XENOLINK_DATA_DIR`; Linux defaults to `$XDG_DATA_HOME/xenolink` unless `~/Documents/XenoLink` already exists).
 - **Linux x86_64** — Extract `xenolink-linux-x86_64.tar.gz` and run `./xenolink-linux-x86_64/XenoLink` on a glibc desktop system (built on Ubuntu 22.04). The capitalized launcher bundles Python, Tk and the analysis libraries. The lowercase `xenolink` executable is the CLI.
+- **Linux arm64** — Extract `xenolink-linux-aarch64.tar.gz` and run `./xenolink-linux-aarch64/XenoLink` on an arm64 glibc desktop system (built on Ubuntu 22.04). Includes the lowercase `xenolink` CLI.
+- **macOS** — Extract `xenolink-macos-arm64.tar.gz` (Apple Silicon) or `xenolink-macos-x86_64.tar.gz` (Intel) and run the capitalized `XenoLink` launcher or open `XenoLink.app`. Binaries are unsigned; if macOS blocks one, run `xattr -d com.apple.quarantine ./XenoLink` or allow it in **System Settings > Privacy & Security**.
 - **CLI usage:** Bare `xenolink` prints help. Real hardware/file inputs are required by default; pass `--simulate` (or run `xenolink demo`) explicitly for offline synthetic benchmarks:
   - `xenolink live 60`
   - `xenolink seti-scan --rtl-tcp 127.0.0.1:1234 --freq-mhz 1420.405751 --fft-size 65536 --slices 8`
